@@ -1,0 +1,38 @@
+# 商超便利店数字化 - 数据分析系统
+# 包含：Metabase 数据可视化 + 连接已有 PostgreSQL
+
+version: '3.8'
+
+networks:
+  supermarket-net:
+    external: true
+
+volumes:
+  metabase-data:
+    name: metabase-data
+
+services:
+  # Metabase 数据可视化大屏
+  metabase:
+    image: metabase/metabase:latest
+    container_name: supermarket-metabase
+    ports:
+      - "10302:3000"
+    environment:
+      - MB_DB_TYPE=postgres
+      - MB_DB_DBNAME=metabase
+      - MB_DB_PORT=5432
+      - MB_DB_USER=odoo
+      - MB_DB_PASS=odoo123
+      - MB_DB_HOST=db
+      - JAVA_OPTS=-Xmx512m
+    volumes:
+      - metabase-data:/metabase-data
+    networks:
+      - supermarket-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:3000 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5

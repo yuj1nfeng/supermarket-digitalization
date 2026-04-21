@@ -1,0 +1,46 @@
+# ======================================
+# 商超便利店数字化转型方案 - Git 忽略文件
+# ======================================
+
+# Docker 数据卷
+data/
+*.tar.gz
+*.sql
+
+# Node / 前端依赖
+node_modules/
+dist/
+build/
+.npm
+.eslintcache
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# 操作系统
+.DS_Store
+Thumbs.db
+
+# 日志
+*.log
+logs/
+
+# 临时文件
+tmp/
+temp/
+*.tmp
+
+# 环境变量
+.env
+.env.local
+.env.*.local
+
+# 小程序
+unpackage/
+
+# Odoo 数据（保留配置）
+# addons/ 中第三方模块如需排除可单独添加

@@ -1,0 +1,141 @@
+# 商超便利店数字化 - 全套服务一键启动
+# 包含：核心业务系统 + 数据分析系统 + 监控系统
+
+version: '3.8'
+
+networks:
+  supermarket-net:
+    driver: bridge
+    name: supermarket-net
+
+volumes:
+  odoo-web-data:
+    name: odoo-web-data
+  odoo-db-data:
+    name: odoo-db-data
+  redis-data:
+    name: redis-data
+  metabase-data:
+    name: metabase-data
+  prometheus-data:
+    name: prometheus-data
+  grafana-data:
+    name: grafana-data
+
+services:
+  # ===== 数据库 =====
+  db:
+    image: postgres:15-alpine
+    container_name: supermarket-db
+    environment:
+      - POSTGRES_DB=postgres
+      - POSTGRES_PASSWORD=odoo123
+      - POSTGRES_USER=odoo
+      - PGDATA=/var/lib/postgresql/data/pgdata
+    volumes:
+      - odoo-db-data:/var/lib/postgresql/data/pgdata
+    networks:
+      - supermarket-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U odoo"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ===== 缓存 =====
+  redis:
+    image: redis:7-alpine
+    container_name: supermarket-redis
+    volumes:
+      - redis-data:/data
+    networks:
+      - supermarket-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # ===== Odoo 核心业务系统 (POS收银 + 进销存 + 会员) =====
+  odoo:
+    image: odoo:17.0
+    container_name: supermarket-odoo
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "10300:8069"
+    environment:
+      - HOST=db
+      - USER=odoo
+      - PASSWORD=odoo123
+      - PROXY_MODE=True
+    volumes:
+      - odoo-web-data:/var/lib/odoo
+      - ../config/odoo.conf:/etc/odoo/odoo.conf
+      - ../addons:/mnt/extra-addons
+    networks:
+      - supermarket-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8069 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # ===== Metabase 数据可视化大屏 =====
+  metabase:
+    image: metabase/metabase:latest
+    container_name: supermarket-metabase
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "10302:3000"
+    environment:
+      - MB_DB_TYPE=h2
+      - MB_DB_FILE=/metabase-data/metabase.db
+      - JAVA_OPTS=-Xmx512m
+    volumes:
+      - metabase-data:/metabase-data
+    networks:
+      - supermarket-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:3000 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # ===== Prometheus 监控 =====
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: supermarket-prometheus
+    ports:
+      - "10303:9090"
+    volumes:
+      - ../config/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+    networks:
+      - supermarket-net
+    restart: unless-stopped
+
+  # ===== Grafana 监控仪表盘 =====
+  grafana:
+    image: grafana/grafana:latest
+    container_name: supermarket-grafana
+    depends_on:
+      - prometheus
+    ports:
+      - "10304:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin123
+    volumes:
+      - grafana-data:/var/lib/grafana
+    networks:
+      - supermarket-net
+    restart: unless-stopped
